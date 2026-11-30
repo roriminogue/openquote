@@ -100,3 +100,104 @@ ${ctx.description.trim()}${ctx.siteAddress ? `\n\nSite address: ${ctx.siteAddres
 
   return { system, prompt };
 }
+
+// Revising an estimate the tradie has looked at ("Not quite right?" on the estimate screen).
+
+export type RevisionLine = {
+  description: string;
+  type: "material" | "labour" | "subbie" | "other";
+  qty: number;
+  unit: string;
+  unitCostCents: number;
+  rateRuleId: string | null;
+  priceBookId: string | null;
+  notes: string | null;
+};
+
+export type RevisionContext = GenerationContext & {
+  /** What the tradie wants changed, in their words. */
+  request: string;
+  /** Changes asked for before this one, oldest first. */
+  earlierRequests: string[];
+  current: {
+    title: string;
+    summary: string | null;
+    scope: string[];
+    assumptions: string[];
+    exclusions: string[];
+    alternatives: { kind: "upgrade" | "saving"; title: string; detail: string }[];
+    /** The calculators' inputs from the last AI draft, or null when they aren't known (estimates from before they were kept). */
+    fences: unknown[] | null;
+    decks: unknown[] | null;
+    groups: { name: string; calculator: boolean; lines: RevisionLine[] }[];
+  };
+};
+
+const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+const list = (items: string[]) => (items.length ? items.map((i) => `- ${i}`).join("\n") : "(none)");
+
+export function buildRevisionPrompt(ctx: RevisionContext): { system: string; prompt: string } {
+  const base = buildGenerationPrompt(ctx);
+  const system = `${base.system}
+
+You are now revising an estimate you priced earlier for this business. The tradie has checked it and asked for a
+change. How to revise:
+- Return the whole estimate again in the same format, with the change made.
+- Change only what the tradie asks for, plus whatever has to change with it (a longer fence needs more posts; a
+  stage that's taken out takes its scope, assumptions and options with it). Keep everything else exactly as it is
+  now: the same stages in the same order, the same lines, wording, quantities, unit costs and ids. The estimate as
+  it stands includes the tradie's own changes, so keep those too.
+- Fences and decks stay in "fences" and "decks". Stages marked "built by a calculator" come from them: never copy
+  those lines into "groups". To change them, change the fence or deck's measurements and options, and the app
+  works the lines out again.
+- If the calculators' inputs aren't known, keep every stage as lines in "groups" and leave "fences" and "decks"
+  empty, unless the change is to the size or options of a timber paling fence or a deck: then describe that fence
+  or deck in "fences" or "decks" and leave out the stages that priced it. Other kinds of fence (Colorbond, brick,
+  pool) are never in "fences".
+- Keep the title, summary, scope, assumptions, exclusions and options in agreement with the changed estimate.
+- If the tradie gives a price or quantity, use exactly that.`;
+
+  const c = ctx.current;
+  const lines = c.groups
+    .map((g) => {
+      const head = `Stage "${g.name}"${g.calculator ? " (built by a calculator)" : ""}`;
+      const body = g.lines.map((l) => {
+        const ids = [l.rateRuleId && `rateRuleId ${l.rateRuleId}`, l.priceBookId && `priceBookId ${l.priceBookId}`].filter(Boolean);
+        return `- ${l.description} | ${l.type} | ${l.qty} ${l.unit} | ${money(l.unitCostCents)} per ${l.unit}${
+          ids.length ? ` | ${ids.join(", ")}` : ""
+        }${l.notes ? ` | note: ${l.notes}` : ""}`;
+      });
+      return [head, ...body].join("\n");
+    })
+    .join("\n\n");
+  const calculatorInputs =
+    c.fences || c.decks
+      ? `Fences (calculator inputs): ${JSON.stringify(c.fences ?? [])}\nDecks (calculator inputs): ${JSON.stringify(c.decks ?? [])}`
+      : "Calculator inputs: not known";
+  const options = c.alternatives.length ? c.alternatives.map((a) => `- ${a.kind}: ${a.title}: ${a.detail}`).join("\n") : "(none)";
+
+  const prompt = `${base.prompt}${
+    ctx.earlierRequests.length ? `\n\nChanges the tradie has already asked for (all made):\n${list(ctx.earlierRequests)}` : ""
+  }
+
+The estimate as it stands now (costs ex GST, before markup):
+Title: ${c.title}
+${calculatorInputs}
+
+${lines || "(no lines)"}
+
+Summary: ${c.summary || "(none)"}
+Scope:
+${list(c.scope)}
+Assumptions:
+${list(c.assumptions)}
+Not included:
+${list(c.exclusions)}
+Options:
+${options}
+
+What the tradie wants changed:
+${ctx.request.trim()}`;
+
+  return { system, prompt };
+}

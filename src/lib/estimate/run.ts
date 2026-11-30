@@ -123,7 +123,7 @@ export async function generateEstimate(
   }
 }
 
-function describeGenerationError(e: unknown): string {
+export function describeGenerationError(e: unknown): string {
   const status = (e as { statusCode?: number })?.statusCode;
   if (status === 401 || status === 403) return "Your AI provider rejected the key. Check it in Settings → AI.";
   if (status === 402) return "Your AI balance has run out. Top it up, or use your own key in Settings → AI.";

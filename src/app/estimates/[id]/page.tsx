@@ -2,7 +2,11 @@ import { notFound } from "@/lib/navigation";
 import { Suspense } from "react";
 import { requireMember } from "@/lib/auth";
 import { EstimateView } from "@/components/estimate-view";
-import { getEstimate } from "@/lib/estimate/queries";
+import { getEstimate, gstRatePct, markupSettings } from "@/lib/estimate/queries";
+import { ReviseEstimate } from "@/components/revise-estimate";
+import { resolveAiConfig } from "@/lib/ai/config";
+import { listRates } from "@/lib/rates";
+import { voiceHints } from "@/lib/voice/terms";
 import { useQuery } from "@/lib/data";
 import { useParams } from "react-router";
 import { getClient } from "@/lib/projects";
@@ -30,14 +34,17 @@ function EstimateDetail() {
     const member = await requireMember();
     const data = await getEstimate(member.orgId, id);
     if (!data) return null;
-    const [activity, client] = await Promise.all([
+    const [activity, client, ai, rates] = await Promise.all([
       proposalActivity(member.orgId, id),
       data.estimate.clientId ? getClient(member.orgId, data.estimate.clientId) : null,
+      resolveAiConfig(member.orgId),
+      listRates(member.orgId),
     ]);
-    return { data, activity, client };
+    return { data, activity, client, hasAi: ai.source !== "none", hints: voiceHints(rates.map((r) => r.title)) };
   });
   if (!loaded) notFound();
-  const { data, activity, client } = loaded;
+  const { data, activity, client, hasAi, hints } = loaded;
+  const locked = data.estimate.status === "accepted" || activity?.decision?.type === "accepted";
   const name = client?.kind === "company" ? (client.contactName ?? client.name) : client?.name;
 
   const number = formatEstimateNo(data.estimate.number);
@@ -50,6 +57,11 @@ function EstimateDetail() {
         totals={data.totals}
         context={data.context}
         activity={activity}
+        revise={
+          hasAi && !locked ? (
+            <ReviseEstimate estimateId={id} markup={markupSettings(data.org)} gstRatePct={gstRatePct(data.org)} voiceHints={hints} />
+          ) : undefined
+        }
         send={{
           estimateId: id,
           title: data.estimate.title,
