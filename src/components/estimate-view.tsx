@@ -60,7 +60,10 @@ export function EstimateView({
   context,
   send,
   activity,
+  revise,
 }: {
+  /** The "Not quite right?" box, under the totals and warnings. */
+  revise?: ReactNode;
   context?: EstimateContext;
   estimate: Estimate;
   gstRatePct: number;
@@ -181,6 +184,8 @@ export function EstimateView({
           ))}
         </section>
       )}
+
+      {revise}
 
       <section aria-labelledby="money" className="mt-10">
         <SectionTitle id="money">Where the money goes</SectionTitle>

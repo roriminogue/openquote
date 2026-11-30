@@ -7,7 +7,14 @@ import type { EstimateEditInput } from "./edit-schema";
  * all in one transaction. Returns false when the estimate doesn't belong to this organisation, or when the client
  * has already accepted it (accepted quotes are locked).
  */
-export async function saveEstimateEdits(orgId: string, estimateId: string, input: EstimateEditInput): Promise<boolean> {
+export async function saveEstimateEdits(
+  orgId: string,
+  estimateId: string,
+  input: EstimateEditInput,
+  reason = "Edited by hand",
+  /** More to keep in the version's snapshot (Undo records which AI version it undid). */
+  extra: Record<string, unknown> = {},
+): Promise<boolean> {
   return db.transaction(async (tx) => {
     const [estimate] = await tx
       .update(schema.estimates)
@@ -57,8 +64,8 @@ export async function saveEstimateEdits(orgId: string, estimateId: string, input
       estimateId,
       version: estimate.version,
       createdBy: "user",
-      reason: "Edited by hand",
-      snapshot: { ...input, groups: kept },
+      reason,
+      snapshot: { ...input, groups: kept, ...extra },
     });
     return true;
   });

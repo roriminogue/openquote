@@ -12,6 +12,7 @@
     "db:generate": "drizzle-kit generate",
     "ios": "npm run build && cap sync ios",
     "ai:try": "tsx scripts/try-estimate.ts",
+    "ai:revise": "tsx scripts/try-revise.ts",
     "bench": "tsx scripts/bench.ts"
   },
   "dependencies": {

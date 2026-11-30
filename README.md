@@ -11,6 +11,8 @@ your iPhone's Home Screen and set up your own business.
 - **Price a job in under a minute.** Stages, quantities, labour and materials, with your rates used first.
 - **Real prices, not guesses.** A built-in price book of checked material prices, and calculators that work out
   fences and decks post by post and board by board. Anything the AI had to estimate is marked "Check price".
+- **Not quite right? Just say so.** Type or say what to change ("make it 30 m and take out the gate") and the AI
+  reprices only that, keeping everything else, including your own edits. One tap undoes it.
 - **Edit anything.** Change quantities, prices and descriptions, and add or remove lines and stages.
 - **Send it.** A clean PDF quote with your logo and terms, shared by text, WhatsApp or email from your phone. Mark
   it accepted or declined when the client answers.
